@@ -1,0 +1,18 @@
+﻿bin/
+obj/
+*.user
+/build.log
+/selftest.log
+/selftest.err
+/uitest.log
+/uitest.err
+/ui-smoke.log
+/ui-stderr.txt
+/ui-smoke-*.png
+# 本地产物
+*.log
+*.err
+*.db
+*.db-wal
+*.db-shm
+publish/
