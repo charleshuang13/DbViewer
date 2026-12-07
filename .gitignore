@@ -16,3 +16,4 @@ obj/
 *.db-wal
 *.db-shm
 publish/
+dist/

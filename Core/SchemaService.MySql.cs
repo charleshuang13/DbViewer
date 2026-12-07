@@ -51,7 +51,7 @@ public sealed partial class SchemaService
                     Ordinal = Int32(reader, "ORDINAL_POSITION"),
                     DefaultValue = Text(reader, "COLUMN_DEFAULT"),
                     // v4.42.5：GENERATED ALWAYS AS (...) 的列不能写
-                    IsComputed = Text(reader, "EXTRA").Contains("GENERATED", StringComparison.OrdinalIgnoreCase),
+                    IsComputed = (Text(reader, "EXTRA") ?? string.Empty).Contains("GENERATED", StringComparison.OrdinalIgnoreCase),
                 });
             }
         }
