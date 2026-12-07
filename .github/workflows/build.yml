@@ -1,0 +1,36 @@
+name: build
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 安装 .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: 还原依赖
+        run: dotnet restore DbViewer.csproj
+
+      - name: 编译（Release）
+        run: dotnet build DbViewer.csproj -c Release --no-restore
+
+      - name: 核心自检（--selftest）
+        run: dotnet run --project DbViewer.csproj -c Release --no-build -- --selftest
+
+      - name: 上传自检日志
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: selftest-log
+          path: selftest.log
+          if-no-files-found: ignore
