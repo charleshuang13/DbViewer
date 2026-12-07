@@ -104,3 +104,7 @@ UI/
 - 关键字搜索通过把列转成文本后 `LIKE`（PostgreSQL 用 `ILIKE`），大表上较慢，建议改用 `WHERE` 过滤。
 - 更新 / 删除必须能定位主键；没有主键的表只允许新增与查询。
 - 导出整表 CSV 走 `SELECT *`（含当前关键字与过滤条件），不带排序。
+
+## 许可
+
+[MIT](LICENSE) © 2026 Charles Huang
