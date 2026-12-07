@@ -1,4 +1,4 @@
-using Microsoft.Data.Sqlite;
+﻿using Microsoft.Data.Sqlite;
 using DbViewer.Core;
 
 namespace DbViewer.UI;
@@ -71,7 +71,7 @@ public sealed partial class MainForm
         try
         {
             var provider = ProviderCatalog.Get(info.Provider);
-            var connection = provider.CreateConnection(info.ConnectionString);
+            var connection = provider.CreateConnection(ApplyReadOnly(provider.Kind, info.ConnectionString));
             await connection.OpenAsync();
 
             _connection = connection;
@@ -309,5 +309,81 @@ public sealed partial class MainForm
         {
             return null;
         }
+    }
+
+    /// <summary>
+    /// v4.42.5：只读模式下 SQLite 用 <c>Mode=ReadOnly</c> 物理打开 —— 连误操作都写不进去。
+    /// 其它库没有可靠的只读连接，靠 <see cref="EnsureWritable"/> 和 <see cref="SqlGuard"/> 在界面层拦。
+    /// </summary>
+    private string ApplyReadOnly(DbProviderKind kind, string connectionString)
+    {
+        if (!_readOnly || kind != DbProviderKind.Sqlite)
+        {
+            return connectionString;
+        }
+
+        try
+        {
+            var builder = new Microsoft.Data.Sqlite.SqliteConnectionStringBuilder(connectionString)
+            {
+                Mode = Microsoft.Data.Sqlite.SqliteOpenMode.ReadOnly,
+            };
+            return builder.ToString();
+        }
+        catch
+        {
+            // 连接串解析不了就原样用，别因为只读开关反而连不上库
+            return connectionString;
+        }
+    }
+
+    /// <summary>切换只读保护：写回设置、刷新界面提示；已连接时提醒重新连接才生效。</summary>
+    private void ToggleReadOnly()
+    {
+        var wanted = _readOnlyItem?.Checked ?? true;
+        if (wanted == _readOnly)
+        {
+            return;
+        }
+
+        _readOnly = wanted;
+        _store.Settings.ReadOnly = wanted;
+        try
+        {
+            _store.SaveSettings();
+        }
+        catch
+        {
+            // 设置写失败不影响本次会话
+        }
+
+        if (_table is not null)
+        {
+            // 刷新表信息栏的"只读/可编辑"字样
+            _schemaInfo.Text = _readOnly && _table.IsEditable
+                ? $"只读模式 · 主键 {string.Join(", ", _table.PrimaryKeyColumns.Select(c => c.Name))}（菜单「数据 → 只读保护」可关闭）"
+                : _table.IsEditable
+                    ? $"可编辑 · 主键 {string.Join(", ", _table.PrimaryKeyColumns.Select(c => c.Name))}"
+                    : "只读（视图或无主键）";
+        }
+
+        var tip = wanted
+            ? "已开启只读保护：不能改数据。\r\nSQLite 需要重新连接才生效（点「连接」再打开同一个库）。"
+            : "已关闭只读保护：现在可以修改数据了。\r\nSQLite 需要重新连接才生效。";
+        MessageBox.Show(this, tip, "只读保护", MessageBoxButtons.OK, MessageBoxIcon.Information);
+    }
+
+    /// <summary>写操作入口的统一闸门：只读模式下直接挡掉并说明怎么关。</summary>
+    private bool EnsureWritable()
+    {
+        if (!_readOnly)
+        {
+            return true;
+        }
+
+        MessageBox.Show(this,
+            "当前是只读保护模式，不能修改数据。\r\n\r\n要改数据：菜单「数据 → 只读保护」取消勾选，然后重新连接一次。",
+            "只读保护", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        return false;
     }
 }

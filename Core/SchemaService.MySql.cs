@@ -1,4 +1,4 @@
-using System.Data.Common;
+﻿using System.Data.Common;
 
 namespace DbViewer.Core;
 
@@ -32,7 +32,7 @@ public sealed partial class SchemaService
         var details = new TableDetails(obj);
 
         using (var cmd = CreateCommand(connection, """
-            SELECT COLUMN_NAME, COLUMN_TYPE, IS_NULLABLE, COLUMN_KEY, ORDINAL_POSITION, COLUMN_DEFAULT
+            SELECT COLUMN_NAME, COLUMN_TYPE, IS_NULLABLE, COLUMN_KEY, ORDINAL_POSITION, COLUMN_DEFAULT, EXTRA
             FROM information_schema.COLUMNS
             WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = @t
             ORDER BY ORDINAL_POSITION
@@ -50,6 +50,8 @@ public sealed partial class SchemaService
                     IsPrimaryKey = string.Equals(Text(reader, "COLUMN_KEY"), "PRI", StringComparison.OrdinalIgnoreCase),
                     Ordinal = Int32(reader, "ORDINAL_POSITION"),
                     DefaultValue = Text(reader, "COLUMN_DEFAULT"),
+                    // v4.42.5：GENERATED ALWAYS AS (...) 的列不能写
+                    IsComputed = Text(reader, "EXTRA").Contains("GENERATED", StringComparison.OrdinalIgnoreCase),
                 });
             }
         }

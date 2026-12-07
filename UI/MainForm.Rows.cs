@@ -1,4 +1,4 @@
-using DbViewer.Core;
+﻿using DbViewer.Core;
 
 namespace DbViewer.UI;
 
@@ -7,6 +7,11 @@ public sealed partial class MainForm
     private async Task AddRowAsync()
     {
         if (_connection is null || _provider is null || _table is null)
+        {
+            return;
+        }
+
+        if (!EnsureWritable())
         {
             return;
         }
@@ -45,6 +50,11 @@ public sealed partial class MainForm
                 return;
             }
 
+            if (!EnsureWritable())
+            {
+                return;
+            }
+
             if (!_table.IsEditable)
             {
                 Ui.ShowInfo(this, "该对象是视图或没有主键，无法安全编辑。");
@@ -54,6 +64,11 @@ public sealed partial class MainForm
             if (_grid.CurrentRow?.Tag is not Dictionary<string, object?> row)
             {
                 Ui.ShowInfo(this, "请先选中一行。");
+                return;
+            }
+
+            if (!IsGridInSyncWithTable())
+            {
                 return;
             }
 
@@ -71,6 +86,14 @@ public sealed partial class MainForm
 
             var affected = await QueryService.ExecuteCommandAsync(
                 DataEditor.CreateUpdateCommand(_connection, _provider, _table, dialog.Values, keys));
+            if (affected == 0)
+            {
+                // v4.42.5：以前 0 行也只写"已更新 0 行"，用户以为保存成功了
+                SetRowStatus("没有更新到任何行——这行可能已被别人修改或删除，已重新加载");
+                await LoadPageAsync(reset: false);
+                return;
+            }
+
             SetRowStatus($"已更新 {affected} 行");
             await LoadPageAsync(reset: false);
         }
@@ -87,9 +110,19 @@ public sealed partial class MainForm
             return;
         }
 
+        if (!EnsureWritable())
+        {
+            return;
+        }
+
         if (!_table.IsEditable)
         {
             Ui.ShowInfo(this, "该对象是视图或没有主键，无法删除行。");
+            return;
+        }
+
+        if (!IsGridInSyncWithTable())
+        {
             return;
         }
 
@@ -117,6 +150,13 @@ public sealed partial class MainForm
         {
             var affected = await QueryService.ExecuteCommandAsync(
                 DataEditor.CreateDeleteCommand(_connection, _provider, _table, keys));
+            if (affected == 0)
+            {
+                SetRowStatus("没有删除任何行——这行可能已经被别人删掉了，已重新加载");
+                await LoadPageAsync(reset: false);
+                return;
+            }
+
             SetRowStatus($"已删除 {affected} 行");
             await LoadPageAsync(reset: false);
         }
@@ -202,6 +242,11 @@ public sealed partial class MainForm
             return;
         }
 
+        if (!EnsureWritable())
+        {
+            return;
+        }
+
         using var dialog = new SaveFileDialog
         {
             Title = "导出整表",
@@ -233,5 +278,20 @@ public sealed partial class MainForm
         {
             SetBusy(false);
         }
+    }
+
+    /// <summary>
+    /// v4.42.5：网格里渲染的表和当前 _table 必须是同一张，否则编辑/删除会用错的主键列。
+    /// 切表时数据加载失败就会走到这里。
+    /// </summary>
+    private bool IsGridInSyncWithTable()
+    {
+        if (_table is null || !ReferenceEquals(_renderedTable, _table))
+        {
+            SetRowStatus("当前显示的不是这张表的数据（可能加载失败）。请重新点击左侧表名后再操作。");
+            return false;
+        }
+
+        return true;
     }
 }

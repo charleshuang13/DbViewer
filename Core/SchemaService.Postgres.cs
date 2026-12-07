@@ -1,4 +1,4 @@
-using System.Data.Common;
+﻿using System.Data.Common;
 
 namespace DbViewer.Core;
 
@@ -33,7 +33,7 @@ public sealed partial class SchemaService
 
         using (var cmd = CreateCommand(connection, """
             SELECT c.column_name, c.data_type, c.is_nullable, c.ordinal_position, c.column_default,
-                   c.character_maximum_length, c.numeric_precision, c.numeric_scale,
+                   c.character_maximum_length, c.numeric_precision, c.numeric_scale, c.is_generated,
                    CASE WHEN pk.column_name IS NULL THEN 0 ELSE 1 END AS is_pk
             FROM information_schema.columns c
             LEFT JOIN (
@@ -80,6 +80,8 @@ public sealed partial class SchemaService
                     IsPrimaryKey = Int32(reader, "is_pk") != 0,
                     Ordinal = Int32(reader, "ordinal_position"),
                     DefaultValue = Text(reader, "column_default"),
+                    // v4.42.5：GENERATED ALWAYS AS IDENTITY / STORED 的列不能写
+                    IsComputed = string.Equals(Text(reader, "is_generated"), "ALWAYS", StringComparison.OrdinalIgnoreCase),
                 });
             }
         }

@@ -50,6 +50,17 @@ dotnet run
 
 示例数据库：菜单 **文件 → 打开示例数据库**，程序会在 `%APPDATA%\DbViewer\sample.db` 生成一份含 4 张表 / 1 个视图 / 160 条订单的演示库并自动连接。
 
+## 只读保护（默认开）
+
+第一次打开数据库时是只读的：**新增行 / 编辑行 / 删除行**都会提示，SQL 编辑器里带 `INSERT / UPDATE / DELETE / DDL` 的语句也会被拦下（`SqlGuard` 按分号切句只看每句首词，字符串和注释里的关键字不会误报）。
+
+要改数据：菜单 **数据 → 只读保护** 取消勾选，然后重新连接一次（SQLite 需要重开连接才能切到读写模式）。
+
+| 数据库 | 只读怎么实现 |
+| --- | --- |
+| SQLite | 连接串 `Mode=ReadOnly` —— 物理只读，驱动层写不进去 |
+| SQL Server / MySQL / PostgreSQL | 界面层拦截；用其它客户端仍然可以写，这是"防误操作"而不是"防越权" |
+
 ## SQL 编辑器快捷键
 
 | 快捷键 | 作用 |
@@ -103,6 +114,7 @@ UI/
 - SQL Server、MySQL、PostgreSQL 的元数据查询按各自 `information_schema` / `sys` 目录编写，但本地没有对应实例，未做真实服务器联机验证；SQLite 全流程已通过自动化测试。
 - 关键字搜索通过把列转成文本后 `LIKE`（PostgreSQL 用 `ILIKE`），大表上较慢，建议改用 `WHERE` 过滤。
 - 更新 / 删除必须能定位主键；没有主键的表只允许新增与查询。
+- 计算列 / 生成列 / `rowversion` 会在元数据里标出来并自动排除，不会被写进 INSERT/UPDATE；PostgreSQL 的 `is_generated` 需要 12 及以上版本。
 - 导出整表 CSV 走 `SELECT *`（含当前关键字与过滤条件），不带排序。
 
 ## 许可

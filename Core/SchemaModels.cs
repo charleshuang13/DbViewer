@@ -1,4 +1,4 @@
-namespace DbViewer.Core;
+﻿namespace DbViewer.Core;
 
 public sealed class DbObjectInfo
 {
@@ -21,6 +21,12 @@ public sealed class ColumnInfo
     public bool IsPrimaryKey { get; set; }
     public int Ordinal { get; set; }
     public string? DefaultValue { get; set; }
+
+    /// <summary>
+    /// v4.42.5：计算列 / 生成列 / rowversion —— 不能出现在 INSERT/UPDATE 的列清单里，
+    /// 否则整条语句报错（SQL Server "Cannot update a timestamp column"、PG "cannot insert into generated column"）。
+    /// </summary>
+    public bool IsComputed { get; set; }
 
     public bool IsBinary =>
         DataType.Contains("blob", StringComparison.OrdinalIgnoreCase) ||

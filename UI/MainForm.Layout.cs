@@ -1,4 +1,4 @@
-namespace DbViewer.UI;
+﻿namespace DbViewer.UI;
 
 public sealed partial class MainForm
 {
@@ -27,6 +27,15 @@ public sealed partial class MainForm
         data.DropDownItems.Add(new ToolStripSeparator());
         data.DropDownItems.Add(MenuItem("导出当前页…", (_, _) => ExportPage()));
         data.DropDownItems.Add(MenuItem("导出整表 CSV…", async (_, _) => await ExportWholeTableAsync()));
+        data.DropDownItems.Add(new ToolStripSeparator());
+        _readOnlyItem = new ToolStripMenuItem("只读保护（默认开）")
+        {
+            CheckOnClick = true,
+            Checked = _readOnly,
+            ToolTipText = "勾着的时候不能改数据：SQLite 直接物理只读，其它库拦写语句",
+        };
+        _readOnlyItem.Click += (_, _) => ToggleReadOnly();
+        data.DropDownItems.Add(_readOnlyItem);
 
         var query = new ToolStripMenuItem("查询(&Q)");
         query.DropDownItems.Add(MenuItem("执行 (Ctrl+Enter)", (_, _) => RunSqlFromEditor()));

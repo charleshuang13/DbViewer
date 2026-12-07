@@ -1,4 +1,4 @@
-using System.Data.Common;
+﻿using System.Data.Common;
 using System.Globalization;
 
 namespace DbViewer.Core;
@@ -36,6 +36,7 @@ public sealed partial class SchemaService
 
         using (var cmd = CreateCommand(connection, """
             SELECT c.name, t.name AS type_name, c.max_length, c.precision, c.scale, c.is_nullable, c.column_id,
+                   c.is_computed,
                    CASE WHEN EXISTS (
                        SELECT 1 FROM sys.indexes i
                        JOIN sys.index_columns ic ON ic.object_id = i.object_id AND ic.index_id = i.index_id
@@ -61,6 +62,9 @@ public sealed partial class SchemaService
                     IsPrimaryKey = Int32(reader, "is_pk") != 0,
                     Ordinal = Int32(reader, "column_id"),
                     DefaultValue = Text(reader, "definition"),
+                    // v4.42.5：计算列和 timestamp(= rowversion) 不能出现在 INSERT/UPDATE 里
+                    IsComputed = Int32(reader, "is_computed") != 0
+                                 || string.Equals(reader.GetString(1), "timestamp", StringComparison.OrdinalIgnoreCase),
                 });
             }
         }

@@ -1,4 +1,4 @@
-using DbViewer.Core;
+﻿using DbViewer.Core;
 
 namespace DbViewer.UI;
 
@@ -32,6 +32,15 @@ public sealed partial class MainForm
 
     private async Task ExecuteSqlAsync(string sql)
     {
+        if (_readOnly && SqlGuard.FindWriteStatement(sql) is { } writeWord)
+        {
+            MessageBox.Show(this,
+                $"当前是只读保护模式，这段脚本里有 {writeWord} 语句，不能执行。\r\n\r\n" +
+                "要写入数据：菜单「数据 → 只读保护」取消勾选，再重新连接一次。",
+                "只读保护", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
+
         if (_connection is null || _provider is null)
         {
             return;
@@ -129,9 +138,14 @@ public sealed partial class MainForm
             var set = result.ResultSets[i];
             var grid = new DataGridView();
             Ui.Style(grid);
-            foreach (var header in set.Columns)
+            // v4.42.5：DataGridViewColumn.Name 必须唯一，而 join 后同名列（orders.id / customers.id）
+            // 很常见 —— 以前直接用列名会抛「已添加具有相同名称的列」，整次查询被当成 SQL 写错。
+            for (var ci = 0; ci < set.Columns.Count; ci++)
             {
-                grid.Columns.Add(Ui.Column(header, header, 150));
+                var header = set.Columns[ci];
+                var col = Ui.Column("c" + ci, header, 150);
+                col.HeaderCell.ToolTipText = header;
+                grid.Columns.Add(col);
             }
 
             foreach (var row in set.Rows)

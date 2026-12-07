@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace DbViewer.Core;
@@ -48,8 +48,20 @@ public sealed class QueryHistoryEntry
 public sealed class AppSettings
 {
     public int PageSize { get; set; } = 200;
+
+    /// <summary>
+    /// v4.42.5：只读保护，默认开。打开库先看数据，不误改。
+    /// SQLite 用连接串 Mode=ReadOnly 物理只读；其它库在界面层拦写语句。
+    /// </summary>
+    public bool ReadOnly { get; set; } = true;
     public Guid? LastConnectionId { get; set; }
     public List<QueryHistoryEntry> History { get; set; } = new();
+
+    /// <summary>
+    /// v4.42.5：列宽记忆，键是「表名\u0001列名」。以前每次刷新都重建列，
+    /// 100 列表格调好的宽度一翻页就全复位。
+    /// </summary>
+    public Dictionary<string, int> ColumnWidths { get; set; } = new();
 }
 
 /// <summary>Persists connections and settings under %APPDATA%\DbViewer.</summary>

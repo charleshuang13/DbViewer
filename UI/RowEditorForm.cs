@@ -1,11 +1,11 @@
-using DbViewer.Core;
+﻿using DbViewer.Core;
 
 namespace DbViewer.UI;
 
 /// <summary>Insert / edit a single row with per-column type conversion and NULL handling.</summary>
 public sealed class RowEditorForm : Form
 {
-    private sealed record Field(ColumnInfo Column, TextBox Box, CheckBox Omit);
+    private sealed record Field(ColumnInfo Column, TextBox Box, CheckBox Omit, string Initial);
 
     private readonly DbProvider _provider;
     private readonly TableDetails _details;
@@ -116,7 +116,7 @@ public sealed class RowEditorForm : Form
                 }
             };
 
-            _fields.Add(new Field(column, box, omit));
+            _fields.Add(new Field(column, box, omit, box.Text));
             table.Controls.Add(label, 0, rowIndex);
             table.Controls.Add(box, 1, rowIndex);
             table.Controls.Add(omit, 2, rowIndex);
@@ -172,6 +172,12 @@ public sealed class RowEditorForm : Form
                 continue;
             }
 
+            // v4.42.5：计算列 / 生成列 / rowversion 不能出现在 INSERT/UPDATE 的列清单里
+            if (column.IsComputed)
+            {
+                continue;
+            }
+
             if (!_isInsert && (column.IsPrimaryKey || field.Omit.Checked))
             {
                 if (!column.IsPrimaryKey)
@@ -179,6 +185,13 @@ public sealed class RowEditorForm : Form
                     values[column.Name] = null;
                 }
 
+                continue;
+            }
+
+            // v4.42.5：只提交真正改过的列。以前整行回写 —— 两个人同时编辑同一行时，
+            // 后保存的会把别人刚改的列覆盖回旧值，而且 affected=1，没有任何提示。
+            if (!_isInsert && field.Initial == field.Box.Text)
+            {
                 continue;
             }
 

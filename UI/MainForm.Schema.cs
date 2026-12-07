@@ -1,4 +1,4 @@
-using DbViewer.Core;
+﻿using DbViewer.Core;
 
 namespace DbViewer.UI;
 
@@ -155,9 +155,12 @@ public sealed partial class MainForm
 
             _tableTitle.Text = details.Object.DisplayName;
             _schemaTitle.Text = details.Object.DisplayName;
-            _schemaInfo.Text = details.IsEditable
-                ? $"可编辑 · 主键 {string.Join(", ", details.PrimaryKeyColumns.Select(c => c.Name))}"
-                : "只读（视图或无主键）";
+            var pkNames = string.Join(", ", details.PrimaryKeyColumns.Select(c => c.Name));
+            _schemaInfo.Text = !details.IsEditable
+                ? "只读（视图或无主键）"
+                : _readOnly
+                    ? $"只读模式 · 主键 {pkNames}（菜单「数据 → 只读保护」可关闭）"
+                    : $"可编辑 · 主键 {pkNames}";
 
             RenderSchemaTab(details);
             UpdateConnectionUi();

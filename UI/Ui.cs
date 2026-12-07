@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Reflection;
 using System.Text;
 
@@ -10,6 +10,12 @@ internal static class Ui
     public static readonly Color Accent = Color.FromArgb(0, 120, 212);
     public static readonly Color Muted = Color.FromArgb(96, 96, 96);
     public static readonly Color PanelBack = Color.FromArgb(246, 247, 249);
+
+    /// <summary>v4.42.5：网格里 NULL 的显示文本 —— 以前和空字符串长得一模一样，无法区分。</summary>
+    public const string NullText = "NULL";
+
+    /// <summary>NULL 单元格用的灰色斜体。</summary>
+    public static readonly Font NullFont = new("Segoe UI", 9F, FontStyle.Italic);
 
     public static string Format(object? value) => value switch
     {

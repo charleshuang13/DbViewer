@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using DbViewer.Core;
 
 namespace DbViewer.UI;
@@ -80,6 +80,17 @@ public sealed partial class MainForm
         {
             if (!cts.IsCancellationRequested)
             {
+                // v4.42.5：失败时不能把上一张表的数据留在网格里，否则用户以为在看新表，
+                // 编辑/删除会打错表（用新表的主键去改旧表的行）。
+                _renderedTable = null;
+                _rowCount = -1;
+                _grid.SuspendLayout();
+                _grid.Rows.Clear();
+                _grid.Columns.Clear();
+                _pageRows.Clear();
+                _grid.ResumeLayout();
+                _pageInfoLabel.Text = "加载失败";
+                _totalLabel.Text = "共 — 行";
                 Ui.ShowError(this, Ui.Describe(ex), "加载数据失败");
             }
         }
@@ -108,10 +119,18 @@ public sealed partial class MainForm
 
         if (set is not null)
         {
-            foreach (var header in set.Columns)
+            var tableKey = table.Object.DisplayName;
+            for (var ci = 0; ci < set.Columns.Count; ci++)
             {
+                var header = set.Columns[ci];
                 var columnInfo = table.Columns.FirstOrDefault(c => string.Equals(c.Name, header, StringComparison.OrdinalIgnoreCase));
-                var column = Ui.Column(header, header, EstimateWidth(columnInfo));
+                // v4.42.5：Name 必须唯一（列名重复会直接抛「已添加具有相同名称的列」）；
+                // 宽度优先用用户上次拖出来的值，不然每次刷新都复位。
+                var savedKey = tableKey + "\u0001" + header;
+                var width = _store.Settings.ColumnWidths.TryGetValue(savedKey, out var saved) && saved > 20
+                    ? saved
+                    : EstimateWidth(columnInfo);
+                var column = Ui.Column("c" + ci, header, width);
                 column.ToolTipText = columnInfo?.TypeSummary ?? header;
                 _grid.Columns.Add(column);
             }
@@ -121,16 +140,28 @@ public sealed partial class MainForm
                 var values = new string[row.Length];
                 for (var i = 0; i < row.Length; i++)
                 {
-                    values[i] = Ui.Preview(row[i]);
+                    // v4.42.5：NULL 显示成灰色斜体的 NULL，空字符串仍是空白，两者能分清
+                    values[i] = row[i] is null or DBNull ? Ui.NullText : Ui.Preview(row[i]);
                 }
 
                 var index = _grid.Rows.Add(values);
                 _grid.Rows[index].Tag = BuildRowValues(set.Columns, row);
+
+                for (var i = 0; i < row.Length; i++)
+                {
+                    if (row[i] is null or DBNull)
+                    {
+                        var cell = _grid.Rows[index].Cells[i];
+                        cell.Style.ForeColor = Ui.Muted;
+                        cell.Style.Font = Ui.NullFont;
+                    }
+                }
             }
 
             _pageRows.AddRange(set.Rows.Select(r => BuildRowValues(set.Columns, r)));
         }
 
+        _renderedTable = table;
         _grid.ResumeLayout();
         ApplySortGlyph();
     }

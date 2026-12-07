@@ -1,4 +1,4 @@
-using System.Data.Common;
+﻿using System.Data.Common;
 using System.Globalization;
 
 namespace DbViewer.Core;
@@ -100,7 +100,8 @@ public sealed partial class SchemaService
         var details = new TableDetails(obj);
         var tableLiteral = obj.Name.Replace("'", "''");
 
-        using (var cmd = CreateCommand(connection, $"PRAGMA table_info('{tableLiteral}')"))
+        // v4.42.5：table_xinfo 比 table_info 多一个 hidden 列，用来识别生成列（hidden = 2 虚拟 / 3 存储）
+        using (var cmd = CreateCommand(connection, $"PRAGMA table_xinfo('{tableLiteral}')"))
         using (var reader = await cmd.ExecuteReaderAsync(ct))
         {
             while (await reader.ReadAsync(ct))
@@ -113,6 +114,7 @@ public sealed partial class SchemaService
                     IsPrimaryKey = Int32(reader, "pk") > 0,
                     Ordinal = Int32(reader, "cid"),
                     DefaultValue = Text(reader, "dflt_value"),
+                    IsComputed = Int32(reader, "hidden") > 1,
                 });
             }
         }

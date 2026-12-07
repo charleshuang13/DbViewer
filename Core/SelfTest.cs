@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text;
 using Microsoft.Data.Sqlite;
 
@@ -278,6 +278,34 @@ public static class SelfTest
             Check(sqlServerLike.Items.All(i => i.Name != "LIMIT"), "SQL Server 不应提示 LIMIT");
             var sqlServerTop = Complete("SELECT * FROM customers TO", sqlServer);
             Check(sqlServerTop.Items.Any(i => i.Name == "TOP"), "SQL Server 应提示 TOP");
+        });
+
+        Step("v4.42.5 回归（别名 / LIKE 转义 / 只读守卫）", () =>
+        {
+            // FROM t AS x 的别名以前登记不上，导致 c. 的补全永远为空
+            var asAlias = Complete("SELECT c. FROM customers AS c", caret: "SELECT c.".Length);
+            Check(asAlias.Items.Any(i => i.Name == "id"), "FROM t AS x 的别名未登记");
+
+            var columns = new List<ColumnInfo> { new() { Name = "name", DataType = "text", Ordinal = 0 } };
+            var sqlite = ProviderCatalog.Get(DbProviderKind.Sqlite);
+            var where = DataBrowser.BuildWhere(sqlite, columns, null, "50%");
+            Check(where is not null && where.Contains("ESCAPE", StringComparison.Ordinal), "LIKE 缺少 ESCAPE 子句");
+            Check(where!.Contains("\\%", StringComparison.Ordinal), "LIKE 未转义 %");
+            var where2 = DataBrowser.BuildWhere(sqlite, columns, null, "a_b");
+            Check(where2!.Contains("\\_", StringComparison.Ordinal), "LIKE 未转义 _");
+
+            // SQL Server 的字面量要带 N 前缀；MySQL 要转义反斜杠（默认 sql_mode 下它是转义符）
+            var sqlServer = ProviderCatalog.Get(DbProviderKind.SqlServer);
+            Check(sqlServer.SqlLiteral("中文").StartsWith("N'", StringComparison.Ordinal), "SQL Server 字面量缺 N 前缀");
+            var mysql = ProviderCatalog.Get(DbProviderKind.MySql);
+            Check(mysql.SqlLiteral("C:\\temp").Contains("\\\\", StringComparison.Ordinal), "MySQL 未转义反斜杠");
+
+            // 只读守卫：写语句要认出来，字符串/注释里的关键字不能误报
+            Check(SqlGuard.FindWriteStatement("SELECT 1; UPDATE t SET a = 1") == "UPDATE", "只读守卫漏掉 UPDATE");
+            Check(SqlGuard.FindWriteStatement("DELETE FROM t") == "DELETE", "只读守卫漏掉 DELETE");
+            Check(SqlGuard.FindWriteStatement("SELECT 'UPDATE' AS s") is null, "只读守卫误判字符串里的 UPDATE");
+            Check(SqlGuard.FindWriteStatement("WITH x AS (SELECT 1) UPDATE t SET a = 1") == "UPDATE", "CTE 后的 UPDATE 未拦");
+            Check(SqlGuard.FindWriteStatement("SELECT * FROM t") is null, "纯查询被误判为写");
         });
 
         Step("SQL 语句解释", () =>

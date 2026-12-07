@@ -1,4 +1,4 @@
-using System.Data.Common;
+﻿using System.Data.Common;
 using DbViewer.Core;
 
 namespace DbViewer.UI;
@@ -16,6 +16,18 @@ public sealed partial class MainForm : Form
     private ConnectionInfo? _current;
 
     private TableDetails? _table;
+
+    /// <summary>
+    /// v4.42.5：网格里真正渲染的是哪张表。切表时 _table 会先换，数据加载失败就留在旧网格上，
+    /// 编辑/删除会拿新表的主键列去操作旧表的行 —— 这一条用来拒绝这种操作。
+    /// </summary>
+    private TableDetails? _renderedTable;
+
+    /// <summary>v4.42.5：只读保护（默认开）。</summary>
+    private bool _readOnly = true;
+
+    /// <summary>菜单里的「只读保护」勾选项。</summary>
+    private ToolStripMenuItem? _readOnlyItem;
     private readonly List<Dictionary<string, object?>> _pageRows = new();
     private long _rowCount;
     private long _offset;
@@ -110,6 +122,7 @@ public sealed partial class MainForm : Form
 
         _store.Load();
         _pageSize = Math.Clamp(_store.Settings.PageSize, 10, 5000);
+        _readOnly = _store.Settings.ReadOnly;
 
         BuildMainLayout();
         BuildStatusBar();
@@ -147,6 +160,23 @@ public sealed partial class MainForm : Form
             _connection?.Dispose();
         };
         KeyDown += OnMainKeyDown;
+
+        // v4.42.5：记住用户拖出来的列宽（写 settings，关闭窗口时统一落盘）
+        _grid.ColumnWidthChanged += (_, e) =>
+        {
+            if (_renderedTable is null || e.Column is null)
+            {
+                return;
+            }
+
+            var dict = _store.Settings.ColumnWidths;
+            if (dict.Count > 5000)
+            {
+                dict.Clear();
+            }
+
+            dict[_renderedTable.Object.DisplayName + "\u0001" + e.Column.HeaderText] = e.Column.Width;
+        };
     }
 
     private bool IsConnected => _connection is not null && _provider is not null;

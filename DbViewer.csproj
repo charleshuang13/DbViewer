@@ -6,6 +6,10 @@
     <Nullable>enable</Nullable>
     <UseWindowsForms>true</UseWindowsForms>
     <ImplicitUsings>enable</ImplicitUsings>
+    <Version>1.1.0</Version>
+    <Product>DbViewer</Product>
+    <Company>Charles Huang</Company>
+    <Copyright>MIT © 2026 Charles Huang</Copyright>
   </PropertyGroup>
 
   <ItemGroup>

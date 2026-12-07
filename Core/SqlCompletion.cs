@@ -1,4 +1,4 @@
-namespace DbViewer.Core;
+﻿namespace DbViewer.Core;
 
 public enum SqlCompletionKind
 {
@@ -72,6 +72,7 @@ public static class SqlCompletion
     private static readonly KeywordEntry[] Keywords =
     {
         new("SELECT", All), new("DISTINCT", All), new("ALL", All), new("FROM", All), new("WHERE", All),
+        new("REPLACE", Sqlite | MySql),
         new("AND", All), new("OR", All), new("NOT", All), new("NULL", All), new("IS", All), new("IN", All),
         new("LIKE", All), new("ILIKE", PostgreSql), new("BETWEEN", All), new("EXISTS", All), new("AS", All),
         new("JOIN", All), new("INNER", All), new("LEFT", All), new("RIGHT", All), new("FULL", All),
@@ -369,6 +370,15 @@ public static class SqlCompletion
                 continue;
             }
 
+            // v4.42.5：FROM t AS x —— AS 必须先于子句判断消费掉。
+            // 以前 ClauseWords 里含 "AS"，走到下面就把 expectingAlias 清成 false，
+            // 于是 aliasOnly 那行成了不可达代码，`c.` 的补全永远为空。
+            if (expectingAlias && upper == "AS")
+            {
+                aliasOnly = true;
+                continue;
+            }
+
             if (ClauseWords.Contains(upper))
             {
                 inFrom = false;
@@ -567,7 +577,17 @@ public static class SqlCompletion
                 AddKeywords(statementFirst: true);
                 break;
             case SqlCompletionContext.Expression:
-                AddColumns(referenced);
+                // v4.42.5：没有 FROM 时（裸 `SELECT `）用当前数据页那张表的列兜底。
+                // DefaultTable 一直由编辑器传进来，但以前从没被读过。
+                if (referenced.Count == 0 && !string.IsNullOrWhiteSpace(request.DefaultTable))
+                {
+                    AddColumns(new[] { request.DefaultTable! });
+                }
+                else
+                {
+                    AddColumns(referenced);
+                }
+
                 AddFunctions();
                 AddKeywords();
                 break;
